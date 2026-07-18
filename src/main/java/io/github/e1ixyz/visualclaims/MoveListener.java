@@ -168,6 +168,7 @@ public class MoveListener implements Listener {
         Town t = townOpt.get();
         int max = townManager.computeMaxClaims(t.getOwner());
         boolean bypass = p.hasPermission("visclaims.admin");
+        if (!bypass && !t.canExpand(p.getUniqueId())) return; // owner disabled member claiming
         ChunkPos pos = ChunkPos.of(to);
         int allowedOutposts = townManager.computeAllowedOutposts(t.getOwner());
         int currentOutposts = townManager.countClaimIslands(t);
@@ -212,6 +213,7 @@ public class MoveListener implements Listener {
         Optional<Town> townOpt = townManager.getTownOf(p.getUniqueId());
         if (townOpt.isEmpty()) return;
         Town t = townOpt.get();
+        if (!p.hasPermission("visclaims.admin") && !t.canShrink(p.getUniqueId())) return; // owner disabled member unclaiming
         if (!t.ownsChunk(pos)) return;
         boolean ok = townManager.unclaimChunk(t, pos);
         if (ok) {

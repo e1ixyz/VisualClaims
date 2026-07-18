@@ -27,6 +27,12 @@ public class Town {
     private int reputation = MAX_REPUTATION;
     private boolean reputationInitialized = false;
     private long capitalSetAt = 0L;
+    // Owner-configurable member permissions. Default true = current behavior (members may do everything).
+    // Old town JSON lacks these keys; Gson runs the no-arg constructor so the initializers keep them true.
+    private boolean membersCanExpand = true;
+    private boolean membersCanShrink = true;
+    private boolean membersCanContest = true;
+    private boolean membersCanAlliances = true;
 
     // For Gson
     public Town() {}
@@ -42,6 +48,7 @@ public class Town {
     }
 
     public UUID getOwner() { return owner; }
+    public void setOwner(UUID owner) { this.owner = owner; }
     public String getName() { return name; }
     public void setName(String name) { this.name = name; }
     public String getWorld() { return world; }
@@ -80,6 +87,23 @@ public class Town {
     public boolean addMember(UUID uuid) { return members.add(uuid); }
     public boolean removeMember(UUID uuid) { return members.remove(uuid); }
     public boolean isMember(UUID uuid) { return owner != null && owner.equals(uuid) || members.contains(uuid); }
+    private boolean isOwner(UUID uuid) { return owner != null && owner.equals(uuid); }
+
+    // Raw flags (for display + the /townperms command)
+    public boolean membersCanExpand() { return membersCanExpand; }
+    public boolean membersCanShrink() { return membersCanShrink; }
+    public boolean membersCanContest() { return membersCanContest; }
+    public boolean membersCanAlliances() { return membersCanAlliances; }
+    public void setMembersCanExpand(boolean v) { this.membersCanExpand = v; }
+    public void setMembersCanShrink(boolean v) { this.membersCanShrink = v; }
+    public void setMembersCanContest(boolean v) { this.membersCanContest = v; }
+    public void setMembersCanAlliances(boolean v) { this.membersCanAlliances = v; }
+
+    // Owner-or-flag checks (for enforcement; owner always passes)
+    public boolean canExpand(UUID uuid) { return isOwner(uuid) || membersCanExpand; }
+    public boolean canShrink(UUID uuid) { return isOwner(uuid) || membersCanShrink; }
+    public boolean canContest(UUID uuid) { return isOwner(uuid) || membersCanContest; }
+    public boolean canManageAlliances(UUID uuid) { return isOwner(uuid) || membersCanAlliances; }
 
     public boolean ownsChunk(ChunkPos pos) { return claims.contains(pos); }
 

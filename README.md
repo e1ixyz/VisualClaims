@@ -4,6 +4,8 @@ VisualClaims is a Paper/Spigot plugin that lets players found towns, invite frie
 
 ### Highlights
 - Found a town, invite/join friends, view members, and manage alliances between towns.
+- Town owners can restrict members per-town with `/townperms`: whether members may claim (expand), unclaim (shrink), contest land on the town's behalf, or manage alliances. Hand a town to a member with `/transferownership`.
+- Optional full build/container protection: block non-members from breaking/placing blocks and opening containers inside claims, toggled live with `/togglebuildprotection` (off by default). `/togglecontesting` pauses all new land contests.
 - Claim/unclaim chunks manually or enable autoclaim and autohistory while exploring.
 - Sync every claim to Dynmap with custom colours, configurable line weight, and fill opacity.
 - Public town listings show descriptions, members, alliances, and claim counts.
@@ -67,6 +69,11 @@ claim-protection:
   prevent-tnt: true
   prevent-tnt-explosions: true
 
+# Protect claimed land from non-members breaking/placing blocks and opening containers.
+# Off by default; toggled live with /togglebuildprotection (this value persists the choice).
+build-protection:
+  enabled: false
+
 # Scoreboard styling (uses & color codes)
 scoreboard:
   title: "&6&lLeaderboard"
@@ -97,6 +104,7 @@ scoreboard:
 - `default-color`: Applied to newly created towns; value must match a vanilla chat colour name.
 - Marker style keys tweak the appearance of the Dynmap polygons.
 - `claim-protection.*`: Toggle basic claim safety (fire, lava, TNT). These only apply inside claimed chunks.
+- `build-protection.enabled`: When true, non-members cannot break/place blocks or open containers/use doors/switches inside a town's claims. Off by default; toggle live with `/togglebuildprotection` (owner and `visclaims.admin` always bypass; war mode overrides it).
 - `scoreboard.*`: Customize the sidebar text/colors with `&` codes. `top-entry-format` uses `{index}`, `{town}`, `{value}`; `alliance-entry-format` uses `{index}`, `{alliance}`; `contest-entry-format` uses `{index}`, `{defender}`, `{challenger}`, `{chunks}`, `{time}`, `{paused}`.
 - Restart the server (or reload VisualClaims) after editing the config to apply changes.
 
@@ -123,6 +131,8 @@ scoreboard:
 | `/claimhistory` | Show recent claim history for the current chunk. | `visclaims.history` | true |
 | `/contest` | Show contest rules, cancel a contest, or play Rock Paper Scissors. | `visclaims.contest` | true |
 | `/transferoutpost <town>` | Transfer the current outpost to another town for free (owner only). | `visclaims.transferoutpost` | true |
+| `/transferownership <player>` | Hand your town to one of its members; you become a regular member (owner only, 15s confirm). | `visclaims.transferownership` | true |
+| `/townperms [<expand\|shrink\|contest\|alliances> <allow\|deny>]` | View or set what members may do (owner only). No args shows the current ALLOW/DENY state. | `visclaims.townperms` | true |
 | `/towninvite <player>` | Invite a player to your town. | `visclaims.invite` | true |
 | `/jointown <town>` | Accept a town invitation. | `visclaims.join` | true |
 | `/leavetown` | Leave your current town (members only). | `visclaims.leave` | true |
@@ -143,7 +153,9 @@ scoreboard:
 | `/adjustclaims <player> <add|remove> <amount>` | Add or subtract bonus claim slots for a player. | `visclaims.admin` | op |
 | `/trimoutposts <player> [count]` | Remove the smallest outpost clusters for a player. | `visclaims.admin` | op |
 | `/admindeletetown <town>` | Delete a town by name/owner. | `visclaims.admindelete` | op |
-| `/warmode` | Toggle war mode (disables claim protection). | `visclaims.admin` | op |
+| `/warmode` | Toggle war mode (disables all claim protection, incl. build protection). | `visclaims.admin` | op |
+| `/togglecontesting` | Toggle whether new land contests can be started (active contests finish normally). | `visclaims.admin` | op |
+| `/togglebuildprotection` | Toggle protection of claimed land from non-member building and container access (persisted, off by default). | `visclaims.admin` | op |
 | `/claimadmin` | Admin-only help list. | `visclaims.adminhelp` | op |
 
 `visclaims.admin` grants moderators the ability to bypass claim limits and force-unclaim land owned by other towns.

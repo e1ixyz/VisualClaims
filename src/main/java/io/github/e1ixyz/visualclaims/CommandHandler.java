@@ -4,6 +4,7 @@ import org.bukkit.Chunk;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
+import org.bukkit.command.TabCompleter;
 import org.bukkit.entity.Player;
 import net.md_5.bungee.api.chat.ClickEvent;
 import net.md_5.bungee.api.chat.TextComponent;
@@ -19,13 +20,15 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 
-public class CommandHandler implements CommandExecutor {
+public class CommandHandler implements CommandExecutor, TabCompleter {
     private final VisualClaims plugin;
     private final TownManager towns;
     private static final long PENDING_TRANSFER_TTL_MS = 15 * 1000L;
     private final java.util.Map<UUID, PendingTransfer> pendingTransfers = new java.util.HashMap<>();
     private static final long PENDING_UNCLAIM_OUTPOST_TTL_MS = 15 * 1000L;
     private final java.util.Map<UUID, PendingUnclaimOutpost> pendingUnclaimOutposts = new java.util.HashMap<>();
+    private static final long PENDING_OWNERSHIP_TTL_MS = 15 * 1000L;
+    private final java.util.Map<UUID, PendingOwnershipTransfer> pendingOwnershipTransfers = new java.util.HashMap<>();
 
     private static class PendingTransfer {
         private final UUID targetOwner;
@@ -54,6 +57,20 @@ public class CommandHandler implements CommandExecutor {
 
         private boolean isExpired(long now) {
             return createdAt + PENDING_UNCLAIM_OUTPOST_TTL_MS < now;
+        }
+    }
+
+    private static class PendingOwnershipTransfer {
+        private final UUID target;
+        private final long createdAt;
+
+        private PendingOwnershipTransfer(UUID target, long createdAt) {
+            this.target = target;
+            this.createdAt = createdAt;
+        }
+
+        private boolean isExpired(long now) {
+            return createdAt + PENDING_OWNERSHIP_TTL_MS < now;
         }
     }
 
@@ -88,6 +105,8 @@ public class CommandHandler implements CommandExecutor {
             case "claimlimit": return claimLimit(p, args);
             case "adjustclaims": return adjustClaims(p, args);
             case "transferoutpost": return transferOutpost(p, args);
+            case "transferownership": return transferOwnership(p, args);
+            case "townperms": return townPerms(p, args);
             case "claimalerts": return toggleClaimAlerts(p);
             case "silentvisit": return toggleSilentVisit(p);
             case "leaderboard":
@@ -107,8 +126,78 @@ public class CommandHandler implements CommandExecutor {
             case "admindeletetown": return adminDeleteTown(p, args);
             case "unclaimoutpost": return unclaimOutpost(p);
             case "warmode": return toggleWarmode(p);
+            case "togglecontesting": return toggleContesting(p);
+            case "togglebuildprotection": return toggleBuildProtection(p);
             default: return false;
         }
+    }
+
+    @Override
+    public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
+        List<String> out = new ArrayList<>();
+        switch (command.getName().toLowerCase(Locale.ROOT)) {
+            case "townperms":
+                if (args.length == 1) { out.add("expand"); out.add("shrink"); out.add("contest"); out.add("alliances"); }
+                else if (args.length == 2) { out.add("allow"); out.add("deny"); }
+                break;
+            case "contest":
+                if (args.length == 1) { out.add("rps"); out.add("cancel"); }
+                else if (args.length == 2 && args[0].equalsIgnoreCase("rps")) { out.add("rock"); out.add("paper"); out.add("scissors"); }
+                break;
+            case "alliance":
+                if (args.length == 1) { out.add("accept"); out.add("remove"); out.addAll(townNames()); }
+                else if (args.length == 2) out.addAll(townNames());
+                break;
+            case "adjustclaims":
+                if (args.length == 1) out.addAll(onlineNames());
+                else if (args.length == 2) { out.add("add"); out.add("remove"); }
+                break;
+            case "leaderboard":
+                if (args.length == 1) out.add("toggle");
+                break;
+            case "settowncolor":
+                if (args.length == 1) out.addAll(colorNames());
+                break;
+            case "towninvite":
+            case "removemember":
+            case "transferownership":
+            case "trimoutposts":
+            case "claimlimit":
+                if (args.length == 1) out.addAll(onlineNames());
+                break;
+            case "towninfo":
+            case "jointown":
+            case "transferoutpost":
+            case "admindeletetown":
+                if (args.length == 1) out.addAll(townNames());
+                break;
+            case "claim":
+                if (args.length == 1) { out.add("help"); if (sender.hasPermission("visclaims.adminhelp")) out.add("admin"); }
+                break;
+            default:
+                return out;
+        }
+        String prefix = args.length == 0 ? "" : args[args.length - 1].toLowerCase(Locale.ROOT);
+        out.removeIf(s -> !s.toLowerCase(Locale.ROOT).startsWith(prefix));
+        return out;
+    }
+
+    private List<String> onlineNames() {
+        List<String> names = new ArrayList<>();
+        for (Player pl : plugin.getServer().getOnlinePlayers()) names.add(pl.getName());
+        return names;
+    }
+
+    private List<String> townNames() {
+        List<String> names = new ArrayList<>();
+        for (Town t : towns.allTowns()) if (t.getName() != null) names.add(t.getName());
+        return names;
+    }
+
+    private List<String> colorNames() {
+        List<String> names = new ArrayList<>();
+        for (VanillaColor c : VanillaColor.values()) names.add(c.name().toLowerCase(Locale.ROOT));
+        return names;
     }
 
     private boolean createTown(Player p, String[] args) {
@@ -176,6 +265,10 @@ public class CommandHandler implements CommandExecutor {
         if (claimed.isPresent() && !claimed.get().getOwner().equals(town.getOwner())) {
             return handleContestAttempt(p, town, claimed.get(), pos);
         }
+        if (!bypass && !town.canExpand(uuid)) {
+            p.sendMessage("§cYour town owner has not allowed members to claim land.");
+            return true;
+        }
         int max = towns.computeMaxClaims(town.getOwner());
         int allowedOutposts = towns.computeAllowedOutposts(town.getOwner());
         int currentOutposts = towns.countClaimIslands(town);
@@ -199,6 +292,14 @@ public class CommandHandler implements CommandExecutor {
     }
 
     private boolean handleContestAttempt(Player p, Town challenger, Town defender, ChunkPos pos) {
+        if (!p.hasPermission("visclaims.admin") && !challenger.canContest(p.getUniqueId())) {
+            p.sendMessage("§cYour town owner has not allowed members to contest land.");
+            return true;
+        }
+        if (towns.isContestingDisabled()) {
+            p.sendMessage("§cContesting is currently disabled by an admin.");
+            return true;
+        }
         Optional<ContestState> existing = towns.getContestByChunk(pos);
         if (existing.isPresent()) {
             ContestState contest = existing.get();
@@ -292,6 +393,10 @@ public class CommandHandler implements CommandExecutor {
             return true;
         }
         Town t = tOpt.get();
+        if (!p.hasPermission("visclaims.admin") && !t.canShrink(uuid)) {
+            p.sendMessage("§cYour town owner has not allowed members to unclaim land.");
+            return true;
+        }
         if (towns.isChunkContested(pos)) {
             p.sendMessage("§cYou cannot unclaim contested chunks.");
             return true;
@@ -320,8 +425,13 @@ public class CommandHandler implements CommandExecutor {
             p.sendMessage("§cNo permission.");
             return true;
         }
-        if (towns.getTownOf(p.getUniqueId()).isEmpty()) {
+        Optional<Town> acTown = towns.getTownOf(p.getUniqueId());
+        if (acTown.isEmpty()) {
             p.sendMessage("§cYou need to be in a town to enable autoclaim.");
+            return true;
+        }
+        if (!p.hasPermission("visclaims.admin") && !acTown.get().canExpand(p.getUniqueId())) {
+            p.sendMessage("§cYour town owner has not allowed members to claim land.");
             return true;
         }
         boolean now = plugin.getMoveListener().toggleAutoclaim(p.getUniqueId());
@@ -528,6 +638,127 @@ public class CommandHandler implements CommandExecutor {
         return true;
     }
 
+    private boolean transferOwnership(Player p, String[] args) {
+        if (!p.hasPermission("visclaims.transferownership")) {
+            p.sendMessage("§cNo permission.");
+            return true;
+        }
+        if (args.length != 1) {
+            p.sendMessage("Usage: /transferownership <player>");
+            return true;
+        }
+        Optional<Town> tOpt = towns.getTownByOwner(p.getUniqueId());
+        if (tOpt.isEmpty()) {
+            p.sendMessage("§cYou must own a town to transfer ownership.");
+            return true;
+        }
+        Town t = tOpt.get();
+        var target = plugin.getServer().getOfflinePlayer(args[0]);
+        if (target == null || target.getUniqueId() == null) {
+            p.sendMessage("§cUnknown player.");
+            return true;
+        }
+        UUID targetId = target.getUniqueId();
+        String targetName = target.getName() != null ? target.getName() : args[0];
+        if (targetId.equals(p.getUniqueId())) {
+            p.sendMessage("§cYou already own this town.");
+            return true;
+        }
+        if (!t.getMembers().contains(targetId)) {
+            p.sendMessage("§cYou can only transfer ownership to a member of your town.");
+            return true;
+        }
+        if (!towns.getContestsForOwner(p.getUniqueId()).isEmpty()) {
+            p.sendMessage("§cYou cannot transfer ownership while your town is in a contest.");
+            return true;
+        }
+        UUID playerId = p.getUniqueId();
+        long now = System.currentTimeMillis();
+        PendingOwnershipTransfer pending = pendingOwnershipTransfers.get(playerId);
+        if (pending != null && pending.isExpired(now)) {
+            pendingOwnershipTransfers.remove(playerId);
+            pending = null;
+        }
+        if (pending == null || !pending.target.equals(targetId)) {
+            pendingOwnershipTransfers.put(playerId, new PendingOwnershipTransfer(targetId, now));
+            p.sendMessage("§eThis will make §f" + targetName + "§e the owner of " + towns.coloredTownName(t) + "§e and demote you to a member.");
+            p.sendMessage("§7Run §e/transferownership " + targetName + " §7again within 15 seconds to confirm.");
+            return true;
+        }
+        pendingOwnershipTransfers.remove(playerId);
+        boolean ok = towns.transferOwnership(playerId, targetId);
+        if (!ok) {
+            p.sendMessage("§cUnable to transfer ownership.");
+            return true;
+        }
+        p.sendMessage("§aYou transferred ownership of " + towns.coloredTownName(t) + " §ato §e" + targetName + "§a.");
+        if (target.isOnline() && target.getPlayer() != null) {
+            target.getPlayer().sendMessage("§aYou are now the owner of " + towns.coloredTownName(t) + "§a.");
+        }
+        return true;
+    }
+
+    private boolean townPerms(Player p, String[] args) {
+        if (!p.hasPermission("visclaims.townperms")) {
+            p.sendMessage("§cNo permission.");
+            return true;
+        }
+        Optional<Town> tOpt = towns.getTownByOwner(p.getUniqueId());
+        if (tOpt.isEmpty()) {
+            p.sendMessage("§cYou must own a town to change member permissions.");
+            return true;
+        }
+        Town t = tOpt.get();
+        if (args.length == 0) {
+            p.sendMessage("§e--- " + towns.coloredTownName(t) + " §emember permissions ---");
+            p.sendMessage("§7expand §8(claim land)§7: " + fmtPerm(t.membersCanExpand()));
+            p.sendMessage("§7shrink §8(unclaim land)§7: " + fmtPerm(t.membersCanShrink()));
+            p.sendMessage("§7contest §8(contest chunks)§7: " + fmtPerm(t.membersCanContest()));
+            p.sendMessage("§7alliances §8(manage alliances)§7: " + fmtPerm(t.membersCanAlliances()));
+            p.sendMessage("§7Use §e/townperms <expand|shrink|contest|alliances> <allow|deny>");
+            return true;
+        }
+        if (args.length != 2) {
+            p.sendMessage("Usage: /townperms <expand|shrink|contest|alliances> <allow|deny>");
+            return true;
+        }
+        String setting = args[0].toLowerCase(Locale.ROOT);
+        String value = args[1].toLowerCase(Locale.ROOT);
+        boolean allow;
+        if (value.equals("allow")) allow = true;
+        else if (value.equals("deny")) allow = false;
+        else {
+            p.sendMessage("§cValue must be §eallow §cor §edeny§c.");
+            return true;
+        }
+        switch (setting) {
+            case "expand": t.setMembersCanExpand(allow); break;
+            case "shrink": t.setMembersCanShrink(allow); break;
+            case "contest": t.setMembersCanContest(allow); break;
+            case "alliance":
+            case "alliances": t.setMembersCanAlliances(allow); break;
+            default:
+                p.sendMessage("§cUnknown setting. Choose: §eexpand, shrink, contest, alliances§c.");
+                return true;
+        }
+        towns.saveTown(t);
+        p.sendMessage(allow
+                ? "§aMembers may now " + settingVerb(setting) + "."
+                : "§cMembers may no longer " + settingVerb(setting) + ".");
+        return true;
+    }
+
+    private String fmtPerm(boolean allowed) { return allowed ? "§aALLOW" : "§cDENY"; }
+
+    private String settingVerb(String setting) {
+        switch (setting) {
+            case "expand": return "claim land for the town";
+            case "shrink": return "unclaim the town's land";
+            case "contest": return "contest land on the town's behalf";
+            default: return "manage the town's alliances";
+        }
+    }
+
     private boolean unclaimOutpost(Player p) {
         if (!p.hasPermission("visclaims.unclaim")) {
             p.sendMessage("§cNo permission.");
@@ -541,6 +772,10 @@ public class CommandHandler implements CommandExecutor {
             return true;
         }
         Town town = townOpt.get();
+        if (!p.hasPermission("visclaims.admin") && !town.canShrink(id)) {
+            p.sendMessage("§cYour town owner has not allowed members to unclaim land.");
+            return true;
+        }
         if (!town.ownsChunk(pos)) {
             p.sendMessage("§cThis chunk is not part of your town.");
             return true;
@@ -582,6 +817,30 @@ public class CommandHandler implements CommandExecutor {
         }
         boolean enabled = towns.toggleWarmode();
         p.sendMessage(enabled ? "§cWar mode enabled. Claim protection is disabled." : "§aWar mode disabled. Claim protection restored.");
+        return true;
+    }
+
+    private boolean toggleContesting(Player p) {
+        if (!p.hasPermission("visclaims.admin")) {
+            p.sendMessage("§cNo permission.");
+            return true;
+        }
+        boolean disabled = towns.toggleContesting();
+        p.sendMessage(disabled
+                ? "§cContesting disabled. No new contests can start; active contests finish normally."
+                : "§aContesting enabled.");
+        return true;
+    }
+
+    private boolean toggleBuildProtection(Player p) {
+        if (!p.hasPermission("visclaims.admin")) {
+            p.sendMessage("§cNo permission.");
+            return true;
+        }
+        boolean enabled = towns.toggleBuildProtection();
+        p.sendMessage(enabled
+                ? "§aClaim build protection enabled. Non-members can no longer build in or open containers in claimed land."
+                : "§cClaim build protection disabled. Claimed land is open to building and containers again.");
         return true;
     }
 
@@ -642,6 +901,8 @@ public class CommandHandler implements CommandExecutor {
         p.sendMessage("§f/admindeletetown <town> §7- Delete a town by name/owner");
         p.sendMessage("§f/unclaim §7(with visclaims.admin) - Force unclaim any chunk");
         p.sendMessage("§f/warmode §7- Toggle war mode (disables claim protection)");
+        p.sendMessage("§f/togglecontesting §7- Toggle whether new land contests can be started");
+        p.sendMessage("§f/togglebuildprotection §7- Toggle protection of claimed land from outside building/containers");
         p.sendMessage("§f/trimoutposts <player> [count] §7- Remove the smallest outpost clusters for a player");
         return true;
         }
@@ -669,6 +930,9 @@ public class CommandHandler implements CommandExecutor {
         p.sendMessage("§f/townmembers §7- List members in your town");
         p.sendMessage("§f/removemember <player> §7- Remove a member from your town");
         p.sendMessage("§f/transferoutpost <town> §7- Transfer the current outpost to another town (owner only)");
+        p.sendMessage("§f/transferownership <player> §7- Hand your town to a member (owner only)");
+        p.sendMessage("§f/townperms [<setting> <allow|deny>] §7- Configure what members may do (owner only)");
+        p.sendMessage("§f/claiminfo §7- View your town's details");
         p.sendMessage("§f/towns §7- Public town listing");
         p.sendMessage("§f/towninfo [town] §7- View town details (defaults to yours)");
         p.sendMessage("§f/claimhistory §7- Show history for the current chunk");
@@ -829,15 +1093,16 @@ public class CommandHandler implements CommandExecutor {
             p.sendMessage("§cNo permission.");
             return true;
         }
-        Optional<Town> tOpt = towns.getTownByOwner(p.getUniqueId());
+        Optional<Town> tOpt = towns.getTownOf(p.getUniqueId());
         if (tOpt.isEmpty()) {
-            p.sendMessage("§cYou must own a town to view members.");
+            p.sendMessage("§cYou are not in a town.");
             return true;
         }
         Town t = tOpt.get();
         List<String> members = resolveNames(t.getMembers());
+        String ownerName = plugin.getServer().getOfflinePlayer(t.getOwner()).getName();
         p.sendMessage("§e--- Members of " + towns.coloredTownName(t) + "§e ---");
-        p.sendMessage("§7Owner: §f" + p.getName());
+        p.sendMessage("§7Owner: §f" + (ownerName != null ? ownerName : t.getOwner()));
         p.sendMessage("§7Members: §f" + (members.isEmpty() ? "none" : String.join(", ", members)));
         return true;
     }
@@ -973,6 +1238,11 @@ public class CommandHandler implements CommandExecutor {
     private boolean autoUnclaim(Player p) {
         if (!p.hasPermission("visclaims.autounclaim")) {
             p.sendMessage("§cNo permission.");
+            return true;
+        }
+        Optional<Town> auTown = towns.getTownOf(p.getUniqueId());
+        if (auTown.isPresent() && !p.hasPermission("visclaims.admin") && !auTown.get().canShrink(p.getUniqueId())) {
+            p.sendMessage("§cYour town owner has not allowed members to unclaim land.");
             return true;
         }
         boolean now = plugin.getMoveListener().toggleAutounclaim(p.getUniqueId());
@@ -1209,6 +1479,10 @@ public class CommandHandler implements CommandExecutor {
             return true;
         }
         Town myTown = myTownOpt.get();
+        if (!p.hasPermission("visclaims.admin") && !myTown.canManageAlliances(p.getUniqueId())) {
+            p.sendMessage("§cYour town owner has not allowed members to manage alliances.");
+            return true;
+        }
         String sub = args[0].toLowerCase(Locale.ROOT);
         if (sub.equals("accept")) {
             if (args.length < 2) {
@@ -1290,6 +1564,8 @@ public class CommandHandler implements CommandExecutor {
         p.sendMessage("§f/admindeletetown <town> §7- Delete a town by name/owner");
         p.sendMessage("§f/unclaim (with visclaims.admin) §7- Force unclaim any chunk");
         p.sendMessage("§f/warmode §7- Toggle war mode (disables claim protection)");
+        p.sendMessage("§f/togglecontesting §7- Toggle whether new land contests can be started");
+        p.sendMessage("§f/togglebuildprotection §7- Toggle protection of claimed land from outside building/containers");
         p.sendMessage("§f/trimoutposts <player> [count] §7- Remove the smallest outpost clusters for a player");
         return true;
     }

@@ -13,6 +13,7 @@ io/github/e1ixyz/visualclaims/VanillaColor.class
 io/github/e1ixyz/visualclaims/CommandHandler.class
 io/github/e1ixyz/visualclaims/ChunkHistoryEntry.class
 io/github/e1ixyz/visualclaims/TownManager$5.class
+io/github/e1ixyz/visualclaims/CommandHandler$PendingOwnershipTransfer.class
 io/github/e1ixyz/visualclaims/ClaimProtectionListener.class
 io/github/e1ixyz/visualclaims/TownManager$ContestResolution.class
 io/github/e1ixyz/visualclaims/ChunkPos.class

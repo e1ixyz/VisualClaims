@@ -118,6 +118,7 @@ public class TownManager {
     private BossBar contestBossBar;
     private boolean warmodeEnabled = false;
     private BossBar warmodeBossBar;
+    private boolean contestingDisabled = false;
 
     public TownManager(VisualClaims plugin, DynmapHook dynmap) {
         this.plugin = plugin;
@@ -211,8 +212,10 @@ public class TownManager {
     public boolean adminDeleteTown(Town t) {
         if (t == null) return false;
         UUID owner = t.getOwner();
-        removeContestsForTown(owner);
+        // Remove from the owner index BEFORE resolving contests, so an EXPIRE resolution sees
+        // this (defender) town as gone and does not stamp 7-day immunity onto chunks we're freeing.
         townsByOwner.remove(owner);
+        removeContestsForTown(owner);
         for (ChunkPos pos : new HashSet<>(t.getClaims())) {
             townsByChunkId.remove(pos.id());
             if (dynmap != null) dynmap.removeAreaMarker(pos);
@@ -221,8 +224,9 @@ public class TownManager {
         townsByMember.remove(owner);
         for (UUID m : new HashSet<>(t.getMembers())) townsByMember.remove(m);
         for (Town other : townsByOwner.values()) {
-            other.getAllies().remove(owner);
-            other.getWars().remove(owner);
+            if (other.getAllies().remove(owner) | other.getWars().remove(owner)) {
+                saveTown(other); // persist, else a /claimreload resurrects the stale ally/war reference
+            }
         }
         pendingInvites.entrySet().removeIf(e -> e.getValue().getTownOwner().equals(owner));
         pendingAllianceInvites.entrySet().removeIf(e -> e.getValue().getFromOwner().equals(owner) || e.getValue().getToOwner().equals(owner));
@@ -348,6 +352,46 @@ public class TownManager {
         pendingInvites.remove(player);
         saveTown(t);
         return Optional.of(t);
+    }
+
+    // Hand a town to one of its existing members. The town's identity is its owner UUID,
+    // so every owner-keyed reference (owner index, other towns' ally/war sets, save file)
+    // must be re-keyed, and the outgoing owner becomes a regular member.
+    public boolean transferOwnership(UUID currentOwner, UUID newOwner) {
+        Town t = townsByOwner.get(currentOwner);
+        if (t == null) return false;
+        if (newOwner == null || newOwner.equals(currentOwner)) return false;
+        if (!t.getMembers().contains(newOwner)) return false;
+        // ponytail: refuse mid-contest rather than re-key live contest/RPS state; resolve it first.
+        // Upgrade path: retarget ContestState + pending contest/RPS owners if transfers-in-contest are ever needed.
+        if (!getContestsForOwner(currentOwner).isEmpty()) return false;
+
+        townsByOwner.remove(currentOwner);
+        t.removeMember(newOwner);
+        t.setOwner(newOwner);
+        t.addMember(currentOwner);
+        townsByOwner.put(newOwner, t);
+        // townsByMember already maps both UUIDs to this town, so it needs no change.
+
+        // Other towns reference this town by its owner UUID in their ally/war sets.
+        for (Town other : townsByOwner.values()) {
+            if (other == t) continue;
+            boolean changed = false;
+            if (other.getAllies().remove(currentOwner)) { other.addAlly(newOwner); changed = true; }
+            if (other.getWars().remove(currentOwner))   { other.addWar(newOwner);  changed = true; }
+            if (changed) saveTown(other);
+        }
+
+        // Pending alliance invites are keyed by owner UUID; drop the now-stale ones for this town.
+        pendingAllianceInvites.entrySet().removeIf(e ->
+                e.getValue().getFromOwner().equals(currentOwner) || e.getValue().getToOwner().equals(currentOwner));
+
+        // The save file is named by owner UUID.
+        File old = new File(townsDir, currentOwner.toString() + ".json");
+        if (old.exists()) old.delete();
+        saveTown(t);
+        refreshLeaderboardScoreboard();
+        return true;
     }
 
     public boolean removeMember(UUID owner, UUID member) {
@@ -744,15 +788,6 @@ public class TownManager {
         public boolean isExpired(long now) {
             return createdAt + RPS_TTL_MS < now;
         }
-    }
-
-    public boolean exceedsOutpostLimit(Town town, ChunkPos pos, boolean bypass) {
-        if (bypass || town == null) return false;
-        if (town.claimCount() == 0) return false; // first claim always allowed
-        if (isAdjacentToOwnClaim(town, pos)) return false; // expansion of existing cluster
-        int allowed = computeAllowedOutposts(town.getOwner());
-        int current = countClaimIslands(town);
-        return current >= allowed;
     }
 
     public Optional<ContestState> getContestByChunk(ChunkPos pos) {
@@ -1947,6 +1982,29 @@ public class TownManager {
         if (mgr != null) {
             p.setScoreboard(mgr.getMainScoreboard());
         }
+    }
+
+    // Build/container protection: config-backed so it survives restarts (off by default).
+    public boolean isBuildProtectionEnabled() {
+        return plugin.getConfig().getBoolean("build-protection.enabled", false);
+    }
+
+    public boolean toggleBuildProtection() {
+        boolean next = !isBuildProtectionEnabled();
+        plugin.getConfig().set("build-protection.enabled", next);
+        plugin.saveConfig();
+        return next;
+    }
+
+    public boolean isContestingDisabled() {
+        return contestingDisabled;
+    }
+
+    // ponytail: blocks new contests only; active contests finish on their timer.
+    // Force-aborting them would need a claim-refund path (contest cost is permanent), so it's left out.
+    public boolean toggleContesting() {
+        contestingDisabled = !contestingDisabled;
+        return contestingDisabled;
     }
 
     public boolean isWarmodeEnabled() {

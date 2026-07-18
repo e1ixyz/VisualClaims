@@ -87,6 +87,14 @@ commands:
     description: "Admin: toggle war mode (disables claim protection)"
     usage: /warmode
     permission: visclaims.admin
+  togglecontesting:
+    description: "Admin: toggle whether new land contests can be started"
+    usage: /togglecontesting
+    permission: visclaims.admin
+  togglebuildprotection:
+    description: "Admin: toggle protection of claimed land from outside building/containers"
+    usage: /togglebuildprotection
+    permission: visclaims.admin
   claimlimit:
     description: Show playtime-based claim limit
     usage: /claimlimit [player]
@@ -99,6 +107,14 @@ commands:
     description: Transfer the current outpost to another town (owner only)
     usage: /transferoutpost <town>
     permission: visclaims.transferoutpost
+  transferownership:
+    description: Transfer town ownership to a member (owner only)
+    usage: /transferownership <player>
+    permission: visclaims.transferownership
+  townperms:
+    description: Configure what town members are allowed to do (owner only)
+    usage: /townperms [<expand|shrink|contest|alliances> <allow|deny>]
+    permission: visclaims.townperms
   towninvite:
     description: Invite a player to your town
     usage: /towninvite <player>
@@ -205,6 +221,12 @@ permissions:
     default: true
   visclaims.transferoutpost:
     description: Allows transferring the current outpost to another town
+    default: true
+  visclaims.transferownership:
+    description: Allows transferring town ownership to a member
+    default: true
+  visclaims.townperms:
+    description: Allows a town owner to configure member permissions
     default: true
   visclaims.invite:
     description: Allows inviting players to a town

@@ -1,18 +1,23 @@
 package io.github.e1ixyz.visualclaims;
 
 import org.bukkit.Material;
+import org.bukkit.Tag;
 import org.bukkit.block.Block;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.TNTPrimed;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
+import org.bukkit.event.block.Action;
+import org.bukkit.event.block.BlockBreakEvent;
 import org.bukkit.event.block.BlockFromToEvent;
 import org.bukkit.event.block.BlockIgniteEvent;
 import org.bukkit.event.block.BlockPlaceEvent;
 import org.bukkit.event.block.BlockSpreadEvent;
 import org.bukkit.event.entity.EntityExplodeEvent;
 import org.bukkit.event.player.PlayerBucketEmptyEvent;
+import org.bukkit.event.player.PlayerInteractEvent;
+import org.bukkit.inventory.InventoryHolder;
 
 import java.util.Iterator;
 import java.util.Objects;
@@ -115,6 +120,49 @@ public class ClaimProtectionListener implements Listener {
 
     private boolean isClaimed(Block block) {
         return getTownAt(block).isPresent();
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onBlockBreak(BlockBreakEvent event) {
+        if (!buildProtectionActive()) return;
+        if (isProtected(event.getBlock(), event.getPlayer())) {
+            event.setCancelled(true);
+            event.getPlayer().sendMessage("§cYou cannot break blocks in another town's land.");
+        }
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onBlockPlace(BlockPlaceEvent event) {
+        if (!buildProtectionActive()) return;
+        if (isProtected(event.getBlockPlaced(), event.getPlayer())) {
+            event.setCancelled(true);
+            event.getPlayer().sendMessage("§cYou cannot build in another town's land.");
+        }
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onInteract(PlayerInteractEvent event) {
+        if (!buildProtectionActive()) return;
+        if (event.getAction() != Action.RIGHT_CLICK_BLOCK) return;
+        Block b = event.getClickedBlock();
+        if (b == null || !isInteractable(b)) return;
+        if (isProtected(b, event.getPlayer())) {
+            event.setCancelled(true);
+            event.getPlayer().sendMessage("§cYou cannot use that in another town's land.");
+        }
+    }
+
+    // Containers (chests, furnaces, hoppers, barrels, shulkers…) plus doors/gates/switches.
+    private boolean isInteractable(Block b) {
+        if (b.getState() instanceof InventoryHolder) return true;
+        Material m = b.getType();
+        return Tag.DOORS.isTagged(m) || Tag.TRAPDOORS.isTagged(m) || Tag.FENCE_GATES.isTagged(m)
+                || Tag.BUTTONS.isTagged(m) || m == Material.LEVER;
+    }
+
+    // Off by default; enabled via /togglebuildprotection. Warmode overrides it (all protection off).
+    private boolean buildProtectionActive() {
+        return !towns.isWarmodeEnabled() && towns.isBuildProtectionEnabled();
     }
 
     private Optional<Town> getTownAt(Block block) {

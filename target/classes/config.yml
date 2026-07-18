@@ -22,6 +22,11 @@ claim-protection:
   prevent-tnt: true
   prevent-tnt-explosions: true
 
+# Protect claimed land from non-members breaking/placing blocks and opening containers.
+# Off by default; toggled live with /togglebuildprotection (this value persists the choice).
+build-protection:
+  enabled: false
+
 # Scoreboard styling (uses & color codes)
 scoreboard:
   title: "&6&lLeaderboard"

@@ -33,41 +33,10 @@ public class VisualClaims extends JavaPlugin {
 
         // Register command handler
         CommandHandler handler = new CommandHandler(this, townManager);
-        registerCommand("createtown", handler);
-        registerCommand("deletetown", handler);
-        registerCommand("claimchunk", handler);
-        registerCommand("unclaim", handler);
-        registerCommand("unclaimoutpost", handler);
-        registerCommand("autoclaim", handler);
-        registerCommand("autounclaim", handler);
-        registerCommand("settownname", handler);
-        registerCommand("settowncolor", handler);
-        registerCommand("settowndesc", handler);
-        registerCommand("setcapital", handler);
-        registerCommand("claiminfo", handler);
-        registerCommand("claimhistory", handler);
-        registerCommand("claim", handler);
-        registerCommand("claimlimit", handler);
-        registerCommand("adjustclaims", handler);
-        registerCommand("transferoutpost", handler);
-        registerCommand("towninvite", handler);
-        registerCommand("jointown", handler);
-        registerCommand("leavetown", handler);
-        registerCommand("townmembers", handler);
-        registerCommand("removemember", handler);
-        registerCommand("towns", handler);
-        registerCommand("towninfo", handler);
-        registerCommand("autohistory", handler);
-        registerCommand("contest", handler);
-        registerCommand("alliance", handler);
-        registerCommand("claimadmin", handler);
-        registerCommand("admindeletetown", handler);
-        registerCommand("leaderboard", handler);
-        registerCommand("claimalerts", handler);
-        registerCommand("silentvisit", handler);
-        registerCommand("claimreload", handler);
-        registerCommand("trimoutposts", handler);
-        registerCommand("warmode", handler);
+        // Every command in plugin.yml routes through CommandHandler; iterate so the list can't drift.
+        for (String name : getDescription().getCommands().keySet()) {
+            registerCommand(name, handler);
+        }
 
         // Move listener
         moveListener = new MoveListener(this, townManager);
@@ -104,5 +73,6 @@ public class VisualClaims extends JavaPlugin {
             return;
         }
         command.setExecutor(handler);
+        command.setTabCompleter(handler);
     }
 }
