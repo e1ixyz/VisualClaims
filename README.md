@@ -15,7 +15,7 @@ VisualClaims is a Paper/Spigot plugin that lets players found towns, invite frie
 - Territory entry notifications alert town members/owners when someone enters their land.
 - Store towns as JSON on disk for safe restarts and easy editing.
 - Simple permission scheme with an admin bypass for moderators and test servers.
-- (Experimental) Playtime-based claim caps with `/claimlimit` visibility and admin bonuses.
+- (Experimental) Playtime-based claim caps with `/claimlimit` visibility and admin bonuses. A town's cap is **pooled across its whole roster** — every member's per-player base and playtime allowance sum into the town total, so bigger/more-active towns can claim more.
 - Safeguards: town names must be unique and scoreboard/sidebar lines are clamped to Bukkit-safe lengths.
 
 ### Requirements
@@ -98,9 +98,9 @@ scoreboard:
   contest-paused-text: "&c paused"
 ```
 
-- `max-claims-per-player`: Hard cap on chunks per town; admins with `visclaims.admin` bypass it.
-- `use-playtime-scaling`: When true, the claim cap scales with playtime (4 chunks/hour by default). The cap will never force-unclaim existing land.
-- `chunks-per-hour`: Chunk allowance per played hour when playtime scaling is enabled.
+- `max-claims-per-player`: Base chunk allowance **per town member**. The town's cap pools this base across every member of the roster (owner + members); admins with `visclaims.admin` bypass the cap.
+- `use-playtime-scaling`: When true, each member's playtime adds to the pooled cap (4 chunks/hour by default), so the town total is the sum of all members' playtime allowances. The cap will never force-unclaim existing land.
+- `chunks-per-hour`: Chunk allowance per played hour, per member, when playtime scaling is enabled.
 - `default-color`: Applied to newly created towns; value must match a vanilla chat colour name.
 - Marker style keys tweak the appearance of the Dynmap polygons.
 - `claim-protection.*`: Toggle basic claim safety (fire, lava, TNT). These only apply inside claimed chunks.
@@ -127,7 +127,7 @@ scoreboard:
 | `/settowncolor <color>` | Change the town colour (see list below). | `visclaims.setcolor` | true |
 | `/settowndesc <text>` | Set your town description. | `visclaims.setdesc` | true |
 | `/setcapital` | Set the current outpost as your town capital (owner only). | `visclaims.capital` | true |
-| `/claimlimit [player]` | Show the current claim limit, playtime hours, and bonuses. Admins can target others. | `visclaims.claimlimit` | true |
+| `/claimlimit [player]` | Show the town's pooled claim limit — per-member base × roster size, combined playtime, and bonuses. Admins can target others. | `visclaims.claimlimit` | true |
 | `/claimhistory` | Show recent claim history for the current chunk. | `visclaims.history` | true |
 | `/contest` | Show contest rules, cancel a contest, or play Rock Paper Scissors. | `visclaims.contest` | true |
 | `/transferoutpost <town>` | Transfer the current outpost to another town for free (owner only). | `visclaims.transferoutpost` | true |

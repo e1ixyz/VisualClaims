@@ -495,28 +495,58 @@ public class TownManager {
     }
 
     public int computeMaxClaims(UUID owner) {
-        int baseMax = plugin.getConfig().getInt("max-claims-per-player", 64);
+        int theoretical = computeTheoreticalClaims(owner);
         Town t = townsByOwner.get(owner);
-        int bonus = (t != null) ? t.getBonusChunks() : 0;
-
-        int theoretical = computeTheoreticalClaims(owner, baseMax, bonus);
         int currentClaims = (t != null) ? t.claimCount() : 0;
         return Math.max(theoretical, currentClaims);
     }
 
-    private int computeTheoreticalClaims(UUID owner, int baseMax, int bonus) {
-        int contestedSpent = 0;
+    /** Theoretical town claim budget (before grandfathering existing claims), pooled across the roster. */
+    public int computeTheoreticalClaims(UUID owner) {
+        int baseMax = plugin.getConfig().getInt("max-claims-per-player", 64);
         Town t = townsByOwner.get(owner);
-        if (t != null) contestedSpent = Math.max(0, t.getContestedClaimsSpent());
+        int bonus = (t != null) ? t.getBonusChunks() : 0;
+        return computeTheoreticalClaims(owner, baseMax, bonus);
+    }
+
+    private int computeTheoreticalClaims(UUID owner, int baseMax, int bonus) {
+        Town t = townsByOwner.get(owner);
+        int contestedSpent = (t != null) ? Math.max(0, t.getContestedClaimsSpent()) : 0;
+
+        // Pool every member's per-player allowance (base + playtime) into one town total, so a
+        // town's cap is the sum of its owner's and members' allowances, not the owner's alone.
+        // Bonus and contested-spend stay town-level (counted once).
+        Set<UUID> roster = new LinkedHashSet<>();
+        roster.add(owner);
+        if (t != null && t.getMembers() != null) roster.addAll(t.getMembers());
+        int base = baseMax * roster.size();
+
         if (!plugin.getConfig().getBoolean("use-playtime-scaling", false)) {
-            return Math.max(0, baseMax + bonus - contestedSpent);
+            return Math.max(0, base + bonus - contestedSpent);
         }
 
         int chunksPerHour = Math.max(1, plugin.getConfig().getInt("chunks-per-hour", 2));
-        int hours = getPlaytimeHours(owner);
-        int dynamic = hours * chunksPerHour;
+        int dynamic = 0;
+        // ponytail: O(roster) offline-stat reads per call; fine at realistic town sizes (<~20).
+        for (UUID member : roster) dynamic += getPlaytimeHours(member) * chunksPerHour;
 
-        return Math.max(0, baseMax + dynamic + bonus - contestedSpent);
+        return Math.max(0, base + dynamic + bonus - contestedSpent);
+    }
+
+    /** Everyone whose allowance feeds the town pool: the owner plus all members. */
+    public Set<UUID> getTownRoster(Town t) {
+        Set<UUID> roster = new LinkedHashSet<>();
+        if (t == null) return roster;
+        roster.add(t.getOwner());
+        if (t.getMembers() != null) roster.addAll(t.getMembers());
+        return roster;
+    }
+
+    /** Combined playtime hours across the whole town roster (owner + members). */
+    public int getTownPlaytimeHours(Town t) {
+        int total = 0;
+        for (UUID u : getTownRoster(t)) total += getPlaytimeHours(u);
+        return total;
     }
 
     public int computeAllowedOutposts(UUID owner) {

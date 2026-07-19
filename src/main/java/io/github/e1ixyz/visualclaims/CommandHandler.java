@@ -538,24 +538,26 @@ public class CommandHandler implements CommandExecutor, TabCompleter {
         }
 
         Town t = townOpt.get();
-        int playtimeHours = towns.getPlaytimeHours(t.getOwner());
-        int claimed = townOpt.get().claimCount();
-        int bonus = townOpt.get().getBonusChunks();
-        int contestedSpent = townOpt.get().getContestedClaimsSpent();
+        int memberCount = Math.max(1, towns.getTownRoster(t).size());
+        int combinedPlaytime = towns.getTownPlaytimeHours(t);
+        int claimed = t.claimCount();
+        int bonus = t.getBonusChunks();
+        int contestedSpent = t.getContestedClaimsSpent();
         int chunksPerHour = Math.max(1, plugin.getConfig().getInt("chunks-per-hour", 2));
         boolean usingPlaytime = plugin.getConfig().getBoolean("use-playtime-scaling", false);
         int baseMax = plugin.getConfig().getInt("max-claims-per-player", 64);
-        int playtimeAllowance = usingPlaytime ? playtimeHours * chunksPerHour : 0;
-        int theoretical = Math.max(0, baseMax + playtimeAllowance + bonus - contestedSpent);
+        int baseAllowance = baseMax * memberCount;
+        int playtimeAllowance = usingPlaytime ? combinedPlaytime * chunksPerHour : 0;
+        int theoretical = towns.computeTheoreticalClaims(t.getOwner());
         int limit = Math.max(theoretical, claimed);
         int overflow = Math.max(0, claimed - theoretical);
         int allowedOutposts = towns.computeAllowedOutposts(t.getOwner());
         int currentOutposts = towns.countClaimIslands(t);
 
-        p.sendMessage("§e--- Claim Limit for " + targetName + " ---");
-        p.sendMessage("§7Base cap: §f" + baseMax);
+        p.sendMessage("§e--- Claim Limit for " + towns.coloredTownName(t) + "§e (" + memberCount + " member" + (memberCount == 1 ? "" : "s") + ", via " + targetName + ") ---");
+        p.sendMessage("§7Base cap: §f" + baseMax + " §7× §f" + memberCount + " §7members = §f" + baseAllowance + " §8(per-player base, pooled)");
         if (usingPlaytime) {
-            p.sendMessage("§7Playtime: §f" + playtimeHours + "h §7@ §f" + chunksPerHour + " §7chunks/hour => §f" + playtimeAllowance);
+            p.sendMessage("§7Playtime (combined): §f" + combinedPlaytime + "h §7@ §f" + chunksPerHour + " §7chunks/hour => §f" + playtimeAllowance);
         }
         p.sendMessage("§7Bonus: §f" + bonus);
         if (contestedSpent > 0) {
@@ -1194,7 +1196,7 @@ public class CommandHandler implements CommandExecutor, TabCompleter {
         p.sendMessage("§7Owner: §f" + (ownerName != null ? ownerName : t.getOwner()));
         p.sendMessage("§7Description: §f" + t.getDescription());
         p.sendMessage("§7Color: §f" + t.getColorName());
-        p.sendMessage("§7Chunks claimed: §f" + t.claimCount());
+        p.sendMessage("§7Chunks claimed: §f" + t.claimCount() + " §7/ §f" + towns.computeMaxClaims(t.getOwner()) + " §8(pooled town limit)");
         p.sendMessage("§7Members: §f" + (members.isEmpty() ? "none" : String.join(", ", members)));
         p.sendMessage("§7Allies: §f" + (allies.isEmpty() ? "none" : String.join(", ", allies)));
         p.sendMessage("§7Town age: §f" + towns.formatTownAge(t));
