@@ -1,6 +1,7 @@
 package io.github.e1ixyz.visualclaims;
 
 import org.bukkit.Chunk;
+import org.bukkit.Bukkit;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
@@ -81,12 +82,12 @@ public class CommandHandler implements CommandExecutor, TabCompleter {
 
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
+        String cmd = command.getName().toLowerCase(Locale.ROOT);
         if (!(sender instanceof Player p)) {
-            sender.sendMessage("This command can only be used in-game.");
+            if (!applySetting(cmd, args)) sender.sendMessage("This command can only be used in-game.");
             return true;
         }
 
-        String cmd = command.getName().toLowerCase(Locale.ROOT);
         switch (cmd) {
             case "createtown": return createTown(p, args);
             case "deletetown": return deleteTown(p);
@@ -1249,6 +1250,34 @@ public class CommandHandler implements CommandExecutor, TabCompleter {
         }
         boolean now = plugin.getMoveListener().toggleAutounclaim(p.getUniqueId());
         p.sendMessage(now ? "§cAutounclaim enabled. You will unclaim owned chunks as you move." : "§aAutounclaim disabled.");
+        return true;
+    }
+
+    /**
+     * Lets the console, or another plugin syncing a network-wide setting, set a player's own preference:
+     * claimalerts|silentvisit &lt;player&gt; &lt;on|off&gt; and leaderboard &lt;player&gt; &lt;off|leaderboard|alliances&gt;.
+     */
+    private boolean applySetting(String cmd, String[] args) {
+        Player target = args.length == 2 ? Bukkit.getPlayerExact(args[0]) : null;
+        if (target == null) return false;
+        String value = args[1].toLowerCase(Locale.ROOT);
+        if (cmd.equals("leaderboard")) {
+            try {
+                towns.setScoreboardMode(target.getUniqueId(), TownManager.ScoreboardMode.valueOf(value.toUpperCase(Locale.ROOT)));
+                return true;
+            } catch (IllegalArgumentException ex) {
+                return false;
+            }
+        }
+        if (!value.equals("on") && !value.equals("off")) return false;
+        boolean on = value.equals("on");
+        switch (cmd) {
+            case "claimalerts" -> plugin.getMoveListener().setChunkAlerts(target.getUniqueId(), on);
+            case "silentvisit" -> {
+                if (towns.isSilentVisitor(target.getUniqueId()) != on) towns.setSilentVisit(target.getUniqueId(), on);
+            }
+            default -> { return false; }
+        }
         return true;
     }
 

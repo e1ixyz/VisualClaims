@@ -1990,14 +1990,19 @@ public class TownManager {
             case LEADERBOARD -> next = ScoreboardMode.ALLIANCES;
             default -> next = ScoreboardMode.OFF;
         }
-        scoreboardModes.put(player, next);
-        if (next == ScoreboardMode.OFF) {
+        setScoreboardMode(player, next);
+        return next;
+    }
+
+    public void setScoreboardMode(UUID player, ScoreboardMode mode) {
+        if (getScoreboardMode(player) == mode) return;
+        scoreboardModes.put(player, mode);
+        if (mode == ScoreboardMode.OFF) {
             leaderboardBoards.remove(player);
         }
         refreshLeaderboardScoreboard();
         Player p = Bukkit.getPlayer(player);
         if (p != null) applyScoreboard(p);
-        return next;
     }
 
     public void applyScoreboard(Player p) {

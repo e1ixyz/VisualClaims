@@ -54,6 +54,11 @@ public class MoveListener implements Listener {
         return false; // now disabled
     }
 
+    public void setChunkAlerts(UUID uuid, boolean enabled) {
+        if (enabled) hiddenChunkMessages.remove(uuid);
+        else hiddenChunkMessages.add(uuid);
+    }
+
     public boolean toggleSilentVisits(UUID uuid) {
         return townManager.toggleSilentVisit(uuid);
     }
