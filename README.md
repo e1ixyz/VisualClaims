@@ -3,6 +3,7 @@
 VisualClaims is a Paper/Spigot plugin that lets players found towns, invite friends, visually claim chunks, and see their borders rendered live on Dynmap. It includes optional lightweight claim protection (fire/lava/TNT controls) and keeps setup simple with JSON-backed persistence.
 
 ### Highlights
+- Menus for everything with `/town`, if the server has [ChatMenu](https://github.com/e1ixyz/ChatMenu) 2.10 or newer. Without it, every command answers in chat.
 - Found a town, invite/join friends, view members, and manage alliances between towns.
 - Town owners can restrict members per-town with `/townperms`: whether members may claim (expand), unclaim (shrink), contest land on the town's behalf, or manage alliances. Hand a town to a member with `/transferownership`.
 - Optional full build/container protection: block non-members from breaking/placing blocks and opening containers inside claims, toggled live with `/togglebuildprotection` (off by default). `/togglecontesting` pauses all new land contests.
@@ -111,6 +112,7 @@ scoreboard:
 ## Commands & Permissions
 | Command | Description | Permission | Default |
 | --- | --- | --- | --- |
+| `/town` | Open the town menu. | `visclaims.help` | true |
 | `/createtown <name>` | Create your town in the current world. | `visclaims.createtown` | true |
 | `/deletetown` | Delete your town and free all chunks. | `visclaims.deletetown` | true |
 | `/claimchunk` | Claim the chunk you are standing in (prompts a contest if owned by another town). | `visclaims.claim` | true |
@@ -162,8 +164,13 @@ scoreboard:
 
 Playtime scaling reads the built-in `Statistic.PLAY_ONE_MINUTE` (same counter used by EssentialsX `/playtime`) and grants `chunks-per-hour` claims per played hour. Existing claims are never revoked if the cap drops; the player simply cannot claim more until their allowance grows.
 
+### Menus
+With ChatMenu, a command that would only print something opens its page of the menu: `/town`, `/claim`, `/claiminfo`, `/towns`, `/towninfo`, `/townmembers`, `/townperms`, `/claimlimit`, `/claimhistory`, `/contest`, `/alliance`, `/leaderboard` and `/claimadmin`. So does a command that is missing its name or player, such as `/towninvite`. With everything typed out, commands work as they always did, and `/claim help` still prints the full list.
+
+The buttons run the same commands, so permissions and limits are the same. Deleting, unclaiming an outpost, contests and handing over land or a town ask first.
+
 ### Notes
-- `/towns` lists only town names with a clickable `[Info]` button to open details, using each town's configured colour.
+- Without ChatMenu, `/towns` lists only town names with a clickable `[Info]` button to open details, using each town's configured colour.
 - Chunk history is bootstrapped on load so existing claims have a baseline entry.
 
 ### Supported Colours
@@ -194,10 +201,13 @@ Add `softdepend: [VisualClaims]` to your `plugin.yml`. `VisualClaims.get().getTo
 
 `VisualClaims.get().getMoveListener().hasChunkAlerts(player)` tells you whether somebody wants to hear about land they enter (`/claimalerts`).
 
-Two events:
+`getTownManager().allContests()` lists the contests that are running.
+
+Three events:
 
 - `ChunkClaimEvent` fires before a town claims a free chunk. Call `refuse("The reason.")` to stop it, and the player sees the reason. It counts for admins too.
 - `LandTransferEvent` fires after land went to another town, by a won contest (`CONTEST`) or `/transferoutpost` (`GIFT`).
+- `TownMenuEvent` fires while `/town` or the page of a town is put together. Call `add(...)` for a button that leads to your plugin.
 
 ## Gameplay Tips
 - Autoclaim only works if you already own a town and are inside unclaimed territory. You will receive feedback if you hit the chunk cap or collide with another town's claim.

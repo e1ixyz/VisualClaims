@@ -34,6 +34,10 @@ public class MoveListener implements Listener {
         return now;
     }
 
+    public boolean isAutoclaiming(UUID uuid) { return autoclaim.getOrDefault(uuid, false); }
+    public boolean isAutounclaiming(UUID uuid) { return autounclaim.getOrDefault(uuid, false); }
+    public boolean isAutohistory(UUID uuid) { return autohistory.getOrDefault(uuid, false); }
+
     public boolean toggleAutohistory(UUID uuid) {
         boolean now = !autohistory.getOrDefault(uuid, false);
         autohistory.put(uuid, now);

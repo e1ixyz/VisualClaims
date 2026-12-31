@@ -351,6 +351,12 @@ public class TownManager {
         return true;
     }
 
+    /** The town that has invited this player, while the invitation counts. */
+    public Optional<Town> getInvite(UUID player) {
+        TownInvite invite = pendingInvites.get(player);
+        return invite == null || invite.isExpired(System.currentTimeMillis(), INVITE_TTL_MS) ? Optional.empty() : getTownByOwner(invite.getTownOwner());
+    }
+
     public Optional<Town> acceptInvite(UUID player, String hint) {
         TownInvite invite = pendingInvites.get(player);
         long now = System.currentTimeMillis();
@@ -483,6 +489,11 @@ public class TownManager {
             return false;
         }
         return true;
+    }
+
+    /** The town that has offered this owner an alliance, while the offer counts. */
+    public Optional<Town> getAllianceInvite(UUID owner) {
+        return hasPendingAllianceInvite(owner) ? getTownByOwner(pendingAllianceInvites.get(owner).getFromOwner()) : Optional.empty();
     }
 
     /** Whether this town has asked that one for an alliance and the answer is still open. */
@@ -1913,6 +1924,13 @@ public class TownManager {
         }
     }
 
+    /** Every contest, the one that ends first at the top. */
+    public List<ContestState> allContests() {
+        List<ContestState> all = new ArrayList<>(contestsById.values());
+        all.sort(Comparator.comparingLong(ContestState::getRemainingMs));
+        return all;
+    }
+
     public List<String> buildContestLines() {
         return buildContestLines(new ArrayList<>(contestsById.values()), null);
     }
@@ -2000,7 +2018,7 @@ public class TownManager {
         return contest.containsChunk(pos);
     }
 
-    private ScoreboardMode getScoreboardMode(UUID player) {
+    ScoreboardMode getScoreboardMode(UUID player) {
         return scoreboardModes.getOrDefault(player, ScoreboardMode.LEADERBOARD);
     }
 

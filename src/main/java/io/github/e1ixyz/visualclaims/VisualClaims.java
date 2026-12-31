@@ -38,6 +38,9 @@ public class VisualClaims extends JavaPlugin {
             registerCommand(name, handler);
         }
 
+        // The menus open by command, so they come first; the move listener is only asked once somebody opens one.
+        handler.menus(Bukkit.getPluginManager().isPluginEnabled("ChatMenu") ? TownMenus.create(this, townManager, handler) : null);
+
         // Move listener
         moveListener = new MoveListener(this, townManager);
         Bukkit.getPluginManager().registerEvents(moveListener, this);

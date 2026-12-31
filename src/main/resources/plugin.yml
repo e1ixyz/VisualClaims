@@ -3,9 +3,14 @@ main: io.github.e1ixyz.visualclaims.VisualClaims
 version: 1.0.0
 api-version: 1.21
 depend: [dynmap]
+softdepend: [ChatMenu]
 author: e1ixyz
 
 commands:
+  town:
+    description: Your town, its land and everything you can do with them
+    usage: /town
+    permission: visclaims.help
   createtown:
     description: Create a town
     usage: /createtown <name>
