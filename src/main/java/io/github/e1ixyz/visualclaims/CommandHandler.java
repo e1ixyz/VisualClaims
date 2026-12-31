@@ -281,8 +281,11 @@ public class CommandHandler implements CommandExecutor, TabCompleter {
             p.sendMessage("§cOutpost cap reached: §e" + currentOutposts + "§c / §e" + allowedOutposts + "§c. Expand existing claims or unclaim to free a slot.");
             return true;
         }
-        boolean ok = towns.claimChunk(town, c, bypass, p.getUniqueId());
-        if (ok) {
+        String[] refused = new String[1];
+        boolean ok = towns.claimChunk(town, c, bypass, p.getUniqueId(), reason -> refused[0] = reason);
+        if (refused[0] != null) {
+            p.sendMessage("§c" + refused[0]);
+        } else if (ok) {
             p.sendMessage("§aClaimed chunk at §e(" + c.getX() + ", " + c.getZ() + ")");
         } else {
             Optional<Town> other = towns.getTownAt(c);

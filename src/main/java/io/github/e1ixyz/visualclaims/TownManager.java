@@ -23,6 +23,7 @@ import java.io.FileReader;
 import java.io.FileWriter;
 import java.lang.reflect.Type;
 import java.util.*;
+import java.util.function.Consumer;
 
 public class TownManager {
     private final VisualClaims plugin;
@@ -167,7 +168,18 @@ public class TownManager {
     public Optional<Town> getTownByOwner(UUID owner) { return Optional.ofNullable(townsByOwner.get(owner)); }
     public Optional<Town> getTownOf(UUID uuid) { return Optional.ofNullable(townsByMember.get(uuid)); }
     public Optional<Town> getTownAt(Chunk c) {
-        return Optional.ofNullable(townsByChunkId.get(new ChunkPos(c.getWorld().getName(), c.getX(), c.getZ()).id()));
+        return getTownAt(c.getWorld().getName(), c.getX(), c.getZ());
+    }
+    /** By chunk coordinates, so nothing has to be loaded. */
+    public Optional<Town> getTownAt(String world, int chunkX, int chunkZ) {
+        return Optional.ofNullable(townsByChunkId.get(new ChunkPos(world, chunkX, chunkZ).id()));
+    }
+
+    /** Members of the same town, or of two allied ones. Somebody without a town has no friends here. */
+    public boolean areFriends(UUID a, UUID b) {
+        Town x = townsByMember.get(a), y = townsByMember.get(b);
+        if (x == null || y == null) return false;
+        return x == y || x.getAllies().contains(y.getOwner()) && y.getAllies().contains(x.getOwner());
     }
 
     public Optional<Town> findTown(String query) {
@@ -270,12 +282,22 @@ public class TownManager {
     }
 
     public boolean claimChunk(Town t, Chunk chunk, boolean bypass, UUID actor) {
+        return claimChunk(t, chunk, bypass, actor, reason -> {});
+    }
+
+    /** refused hears why, when another plugin turned the claim down. */
+    public boolean claimChunk(Town t, Chunk chunk, boolean bypass, UUID actor, Consumer<String> refused) {
         if (t == null) return false;
         if (!bypass && t.claimCount() >= computeMaxClaims(t.getOwner())) return false;
         ChunkPos pos = ChunkPos.of(chunk);
         if (isOverOutpostCap(t, bypass)) return false;
         if (wouldExceedOutpostCap(t, pos, bypass)) return false;
         if (townsByChunkId.containsKey(pos.id())) return false;
+        ChunkClaimEvent event = new ChunkClaimEvent(t, pos, actor);
+        if (!event.callEvent()) {
+            refused.accept(event.getReason() == null ? "This chunk can't be claimed." : event.getReason());
+            return false;
+        }
         boolean ok = t.addClaim(pos);
         if (!ok) return false;
         townsByChunkId.put(pos.id(), t);
@@ -461,6 +483,11 @@ public class TownManager {
             return false;
         }
         return true;
+    }
+
+    /** Whether this town has asked that one for an alliance and the answer is still open. */
+    public boolean hasPendingAllianceInvite(UUID targetOwner, UUID fromOwner) {
+        return hasPendingAllianceInvite(targetOwner) && pendingAllianceInvites.get(targetOwner).getFromOwner().equals(fromOwner);
     }
 
     public boolean removeAlliance(UUID owner, UUID otherOwner) {
@@ -996,6 +1023,7 @@ public class TownManager {
         saveTown(to);
         if (removedCapital) refreshTownAreas(from);
         refreshLeaderboardScoreboard();
+        new LandTransferEvent(from, to, cluster, LandTransferEvent.Cause.GIFT).callEvent();
         return true;
     }
 
@@ -1688,6 +1716,9 @@ public class TownManager {
             broadcastContestUpdate("§c" + townLabel(winner) + " §7won a contest over §e" + townLabel(defender) + "§7 (" + chunkCount + " chunks).");
         }
         updateContestBossBar();
+        if (!winnerIsDefender && defender != null) {
+            new LandTransferEvent(defender, winner, contest.getChunks(), LandTransferEvent.Cause.CONTEST).callEvent();
+        }
     }
 
     private void updateChunkMarker(Town owner, ChunkPos pos) {

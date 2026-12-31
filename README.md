@@ -181,6 +181,24 @@ Playtime scaling reads the built-in `Statistic.PLAY_ONE_MINUTE` (same counter us
 - Claims update immediately after players claim/unclaim chunks, rename towns, or adjust colours.
 - Admin force-unclaims and town deletions purge the relevant markers.
 
+## For Other Plugins
+
+Add `softdepend: [VisualClaims]` to your `plugin.yml`. `VisualClaims.get().getTownManager()` answers questions about land:
+
+| Method | Answers |
+| --- | --- |
+| `getTownAt(world, chunkX, chunkZ)` | The town that owns a chunk. The chunk doesn't have to be loaded. |
+| `getTownOf(player)`, `getTownByOwner(owner)` | Somebody's town |
+| `areFriends(a, b)` | Whether two players are in the same town or in allied ones |
+| `hasPendingAllianceInvite(target, from)` | Whether one town owner has invited the other to an alliance |
+
+`VisualClaims.get().getMoveListener().hasChunkAlerts(player)` tells you whether somebody wants to hear about land they enter (`/claimalerts`).
+
+Two events:
+
+- `ChunkClaimEvent` fires before a town claims a free chunk. Call `refuse("The reason.")` to stop it, and the player sees the reason. It counts for admins too.
+- `LandTransferEvent` fires after land went to another town, by a won contest (`CONTEST`) or `/transferoutpost` (`GIFT`).
+
 ## Gameplay Tips
 - Autoclaim only works if you already own a town and are inside unclaimed territory. You will receive feedback if you hit the chunk cap or collide with another town's claim.
 - Movement messages fire whenever you cross chunk boundaries—whether you walk or teleport—so players always know when they enter or leave a town.

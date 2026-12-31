@@ -54,6 +54,9 @@ public class MoveListener implements Listener {
         return false; // now disabled
     }
 
+    /** Whether they want to be told when they enter or leave land (/claimalerts). */
+    public boolean hasChunkAlerts(UUID uuid) { return !hiddenChunkMessages.contains(uuid); }
+
     public void setChunkAlerts(UUID uuid, boolean enabled) {
         if (enabled) hiddenChunkMessages.remove(uuid);
         else hiddenChunkMessages.add(uuid);
@@ -185,8 +188,11 @@ public class MoveListener implements Listener {
             p.sendMessage("§cCannot auto-claim: outpost cap reached (" + currentOutposts + "/" + allowedOutposts + "). Expand an existing cluster or unclaim to free a slot.");
             return;
         }
-        boolean ok = townManager.claimChunk(t, to, bypass, p.getUniqueId());
-        if (ok) {
+        String[] refused = new String[1];
+        boolean ok = townManager.claimChunk(t, to, bypass, p.getUniqueId(), reason -> refused[0] = reason);
+        if (refused[0] != null) {
+            p.sendMessage("§cCannot auto-claim chunk: " + refused[0]);
+        } else if (ok) {
             p.sendMessage("§aAuto-claimed chunk (" + to.getX() + ", " + to.getZ() + ")");
         } else if (!bypass && townOpt.get().claimCount() >= max) {
             p.sendMessage("§cCannot auto-claim chunk: reached max of §e" + max + "§c chunks.");
