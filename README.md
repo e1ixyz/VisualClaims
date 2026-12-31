@@ -141,7 +141,7 @@ scoreboard:
 | `/townmembers` | List members in your town (owner only). | `visclaims.members` | true |
 | `/removemember <player>` | Remove a member from your town (owner only). | `visclaims.kick` | true |
 | `/towns` | Public list of all towns, descriptions, and members. | `visclaims.towns` | true |
-| `/towninfo [town]` | Public details for a specific town (or your own if omitted). | `visclaims.towninfo` | true |
+| `/towninfo [town or player]` | Public details for a town, by its name or anyone who lives there (or your own if omitted). | `visclaims.towninfo` | true |
 | `/alliance <town>|accept <town>|remove <town>` | Manage alliances. | `visclaims.alliance` | true |
 | `/claim` | Show the quick reference help. | `visclaims.help` | true |
 | `/claim admin` | Show admin-only claim commands. | `visclaims.adminhelp` | op |

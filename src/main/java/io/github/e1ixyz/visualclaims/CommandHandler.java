@@ -2,6 +2,7 @@ package io.github.e1ixyz.visualclaims;
 
 import org.bukkit.Chunk;
 import org.bukkit.Bukkit;
+import org.bukkit.OfflinePlayer;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
@@ -1195,14 +1196,15 @@ public class CommandHandler implements CommandExecutor, TabCompleter {
             tOpt = towns.getTownOf(p.getUniqueId());
             if (tOpt.isEmpty()) {
                 say(p, "§cYou are not in a town.");
-                say(p, "Usage: /towninfo <town or owner>");
+                say(p, "Usage: /towninfo <town or player>");
                 return true;
             }
         } else {
-            tOpt = towns.findTown(String.join(" ", args));
+            tOpt = towns.findTownOrMember(String.join(" ", args));
         }
         if (tOpt.isEmpty()) {
-            say(p, "§cNo matching town found.");
+            OfflinePlayer player = Bukkit.getOfflinePlayerIfCached(String.join(" ", args));
+            say(p, player != null ? "§7" + player.getName() + " isn't in a town here." : "§cNo matching town found.");
             return true;
         }
         sendTownInfo(p, tOpt.get());

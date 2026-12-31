@@ -69,7 +69,7 @@ final class TownMenus {
         Town mine = town(p);
         boolean owner = mine != null && mine.getOwner().equals(p.getUniqueId());
         if (cmd.equals("towninfo") && args.length > 0) {
-            Town t = towns.findTown(String.join(" ", args)).orElse(null);
+            Town t = towns.findTownOrMember(String.join(" ", args)).orElse(null);
             if (t == null || !may(p, "towninfo")) return false;
             about(p, t, null);
             return true;

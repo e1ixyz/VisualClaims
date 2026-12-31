@@ -195,6 +195,14 @@ public class TownManager {
         return Optional.empty();
     }
 
+    /** The same, and also by the name of anyone who lives there. */
+    public Optional<Town> findTownOrMember(String query) {
+        Optional<Town> town = findTown(query);
+        if (town.isPresent() || query == null || query.isBlank()) return town;
+        OfflinePlayer player = Bukkit.getOfflinePlayerIfCached(query.trim());
+        return player == null ? town : getTownOf(player.getUniqueId());
+    }
+
     public boolean isTownNameTaken(String name) {
         return isTownNameTaken(name, null);
     }
