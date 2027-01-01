@@ -91,9 +91,9 @@ public class MoveListener implements Listener {
 
         // Disable auto modes on teleport
         UUID id = e.getPlayer().getUniqueId();
-        if (autoclaim.remove(id) != null) e.getPlayer().sendMessage("§cAutoclaim disabled (teleport).");
-        if (autohistory.remove(id) != null) e.getPlayer().sendMessage("§cAutohistory disabled (teleport).");
-        if (autounclaim.remove(id) != null) e.getPlayer().sendMessage("§cAutounclaim disabled (teleport).");
+        if (autoclaim.remove(id) != null) e.getPlayer().sendMessage("Autoclaim disabled (teleport).");
+        if (autohistory.remove(id) != null) e.getPlayer().sendMessage("Autohistory disabled (teleport).");
+        if (autounclaim.remove(id) != null) e.getPlayer().sendMessage("Autounclaim disabled (teleport).");
 
         handleChunkChange(e.getPlayer(), to);
     }
@@ -150,10 +150,10 @@ public class MoveListener implements Listener {
 
         if (!Objects.equals(prevLabel, currentLabel)) {
             if (prevLabel != null && showMessages) {
-                p.sendMessage("§7Now leaving " + prevLabel);
+                p.sendMessage("Now leaving " + prevLabel + ".");
             }
             if (currentLabel != null && showMessages) {
-                p.sendMessage("§7Now entering " + currentLabel);
+                p.sendMessage("Now entering " + currentLabel + ".");
             }
             if (currentTown != null) {
                 notifyTownEntry(p, currentTown);
@@ -185,23 +185,23 @@ public class MoveListener implements Listener {
         int allowedOutposts = townManager.computeAllowedOutposts(t.getOwner());
         int currentOutposts = townManager.countClaimIslands(t);
         if (townManager.isOverOutpostCap(t, bypass)) {
-            p.sendMessage("§cCannot auto-claim: you have §e" + currentOutposts + "§c outposts but are allowed §e" + allowedOutposts + "§c. Unclaim to continue.");
+            p.sendMessage("§4Cannot auto-claim: you have §f" + currentOutposts + "§4 outposts but are allowed §f" + allowedOutposts + "§4. Unclaim to continue.");
             return;
         }
         if (townManager.wouldExceedOutpostCap(t, pos, bypass)) {
-            p.sendMessage("§cCannot auto-claim: outpost cap reached (" + currentOutposts + "/" + allowedOutposts + "). Expand an existing cluster or unclaim to free a slot.");
+            p.sendMessage("§4Cannot auto-claim: outpost cap reached (§f" + currentOutposts + "§4/§f" + allowedOutposts + "§4). Expand an existing cluster or unclaim to free a slot.");
             return;
         }
         String[] refused = new String[1];
         boolean ok = townManager.claimChunk(t, to, bypass, p.getUniqueId(), reason -> refused[0] = reason);
         if (refused[0] != null) {
-            p.sendMessage("§cCannot auto-claim chunk: " + refused[0]);
+            p.sendMessage("§4Cannot auto-claim chunk: §f" + refused[0]);
         } else if (ok) {
-            p.sendMessage("§aAuto-claimed chunk (" + to.getX() + ", " + to.getZ() + ")");
+            p.sendMessage("Auto-claimed chunk (" + to.getX() + ", " + to.getZ() + ").");
         } else if (!bypass && townOpt.get().claimCount() >= max) {
-            p.sendMessage("§cCannot auto-claim chunk: reached max of §e" + max + "§c chunks.");
+            p.sendMessage("§4Cannot auto-claim chunk: reached max of §f" + max + "§4 chunks.");
         } else if (townManager.getTownAt(to).isPresent()) {
-            p.sendMessage("§cCannot auto-claim chunk: already claimed by another town.");
+            p.sendMessage("§4Cannot auto-claim chunk: already claimed by another town.");
         }
     }
 
@@ -209,14 +209,14 @@ public class MoveListener implements Listener {
         if (!autohistory.getOrDefault(p.getUniqueId(), false)) return;
         List<ChunkHistoryEntry> entries = townManager.getHistoryFor(pos);
         if (entries.isEmpty()) {
-            p.sendMessage("§7History: none for this chunk.");
+            p.sendMessage("History: none for this chunk.");
             return;
         }
         int shown = Math.min(2, entries.size());
-        StringBuilder sb = new StringBuilder("§7History: ");
+        StringBuilder sb = new StringBuilder("History: ");
         for (int i = 0; i < shown; i++) {
             ChunkHistoryEntry e = entries.get(i);
-            if (i > 0) sb.append(" §8| ");
+            if (i > 0) sb.append(" | ");
             String townLabel = townManager.coloredTownName(e.getTownOwner(), e.getTownName());
             sb.append(e.getAction()).append(" ").append(townLabel).append(" (").append(formatAgo(e.getTimestamp())).append(")");
         }
@@ -232,7 +232,7 @@ public class MoveListener implements Listener {
         if (!t.ownsChunk(pos)) return;
         boolean ok = townManager.unclaimChunk(t, pos);
         if (ok) {
-            p.sendMessage("§cAuto-unclaimed chunk (" + pos.getX() + ", " + pos.getZ() + ")");
+            p.sendMessage("Auto-unclaimed chunk (" + pos.getX() + ", " + pos.getZ() + ").");
         }
     }
 
@@ -244,7 +244,7 @@ public class MoveListener implements Listener {
         } else if (townManager.isSilentVisitor(entrant.getUniqueId())) {
             return;
         }
-        String msg = "§e" + entrant.getName() + " §7entered " + townManager.coloredTownName(town) + "§7 territory.";
+        String msg = entrant.getName() + " entered " + townManager.coloredTownName(town) + " territory.";
         townManager.messageTown(town, msg);
     }
 

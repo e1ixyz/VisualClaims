@@ -658,15 +658,15 @@ public class TownManager {
             int debt = Math.max(1, -availableAfter);
             Player p = Bukkit.getPlayer(town.getOwner());
             if (p == null) return;
-            p.sendMessage("§cYou are now in claim debt: §e" + debt + "§c chunks over your limit.");
-            p.sendMessage("§cYou cannot claim more chunks until you are out of debt.");
+            p.sendMessage("You are now in claim debt: " + debt + " chunks over your limit.");
+            p.sendMessage("§4You cannot claim more chunks until you are out of debt.");
             boolean scaling = plugin.getConfig().getBoolean("use-playtime-scaling", false);
             int chunksPerHour = Math.max(1, plugin.getConfig().getInt("chunks-per-hour", 2));
             if (scaling) {
                 int hoursNeeded = (int) Math.ceil(debt / (double) chunksPerHour);
-                p.sendMessage("§7Recover by unclaiming §e" + debt + "§7 chunks or playing about §e" + hoursNeeded + "h §7(@" + chunksPerHour + " chunks/hour).");
+                p.sendMessage("Recover by unclaiming " + debt + " chunks or playing about " + hoursNeeded + "h (@" + chunksPerHour + " chunks/hour).");
             } else {
-                p.sendMessage("§7Recover by unclaiming §e" + debt + "§7 chunks.");
+                p.sendMessage("Recover by unclaiming " + debt + " chunks.");
             }
         }
     }
@@ -972,7 +972,7 @@ public class TownManager {
                 if (p != null) {
                     Town defender = townsByOwner.get(pending != null ? pending.getDefenderOwner() : null);
                     String label = defender != null ? coloredTownName(defender) : "that outpost";
-                    p.sendMessage("§cContest confirmation expired for §e" + label + "§c. Run §e/claimchunk§c again to contest.");
+                    p.sendMessage("Contest confirmation expired for " + label + ". Run /claimchunk again to contest.");
                 }
             }
         }
@@ -1456,10 +1456,10 @@ public class TownManager {
                 Player defenderPlayer = Bukkit.getPlayer(defender.getOwner());
                 String challengerName = townLabel(challenger);
                 if (challengerPlayer != null) {
-                    challengerPlayer.sendMessage("§cYou left the contested land. You can now only win by killing the owner or Rock Paper Scissors.");
+                    challengerPlayer.sendMessage("You left the contested land. You can now only win by killing the owner or Rock Paper Scissors.");
                 }
                 if (defenderPlayer != null) {
-                    defenderPlayer.sendMessage("§e" + challengerName + " §cleft the contested land. The only ways to win now are a kill or Rock Paper Scissors.");
+                    defenderPlayer.sendMessage(challengerName + " left the contested land. The only ways to win now are a kill or Rock Paper Scissors.");
                 }
                 updated = true;
             }
@@ -1488,15 +1488,15 @@ public class TownManager {
     }
 
     public String handleRpsChoice(Player player, ContestState contest, RpsChoice choice) {
-        if (player == null || contest == null || choice == null) return "§cUnable to start Rock Paper Scissors right now.";
+        if (player == null || contest == null || choice == null) return "§4Unable to start Rock Paper Scissors right now.";
         UUID owner = player.getUniqueId();
         UUID defenderOwner = contest.getDefenderOwner();
         UUID challengerOwner = contest.getChallengerOwner();
         if (!owner.equals(defenderOwner) && !owner.equals(challengerOwner)) {
-            return "§cOnly the two town owners in the contest can use Rock Paper Scissors.";
+            return "§4Only the two town owners in the contest can use Rock Paper Scissors.";
         }
         if (!isOwnerOnline(defenderOwner) || !isOwnerOnline(challengerOwner)) {
-            return "§cBoth town owners must be online to play Rock Paper Scissors.";
+            return "§4Both town owners must be online to play Rock Paper Scissors.";
         }
 
         long now = System.currentTimeMillis();
@@ -1514,9 +1514,9 @@ public class TownManager {
 
         if (!pending.choices.containsKey(otherOwner)) {
             if (other != null) {
-                other.sendMessage("§eRock Paper Scissors challenge: §f" + townLabel(townsByOwner.get(owner)) + " §ehas chosen. Use §f/contest rps <rock|paper|scissors> §ewithin 60s.");
+                other.sendMessage("Rock Paper Scissors challenge: " + townLabel(townsByOwner.get(owner)) + " has chosen. Use /contest rps <rock|paper|scissors> within 60s.");
             }
-            return "§aYou chose §f" + choice.name().toLowerCase(Locale.ROOT) + "§a. Waiting for the other owner.";
+            return "You chose " + choice.name().toLowerCase(Locale.ROOT) + ". Waiting for the other owner.";
         }
 
         RpsChoice otherChoice = pending.choices.get(otherOwner);
@@ -1524,9 +1524,9 @@ public class TownManager {
             pending.choices.clear();
             pending.createdAt = now;
             if (other != null) {
-                other.sendMessage("§eRPS tied (" + otherChoice.name().toLowerCase(Locale.ROOT) + " vs " + choice.name().toLowerCase(Locale.ROOT) + "). Choose again.");
+                other.sendMessage("RPS tied (" + otherChoice.name().toLowerCase(Locale.ROOT) + " vs " + choice.name().toLowerCase(Locale.ROOT) + "). Choose again.");
             }
-            return "§eRPS tied (" + choice.name().toLowerCase(Locale.ROOT) + " vs " + otherChoice.name().toLowerCase(Locale.ROOT) + "). Choose again with /contest rps <rock|paper|scissors>.";
+            return "RPS tied (" + choice.name().toLowerCase(Locale.ROOT) + " vs " + otherChoice.name().toLowerCase(Locale.ROOT) + "). Choose again with /contest rps <rock|paper|scissors>.";
         }
 
         UUID winner = choice.beats(otherChoice) ? owner : otherOwner;
@@ -1534,16 +1534,16 @@ public class TownManager {
         String losingChoice = choice.beats(otherChoice) ? otherChoice.name().toLowerCase(Locale.ROOT) : choice.name().toLowerCase(Locale.ROOT);
         if (other != null) {
             if (winner.equals(otherOwner)) {
-                other.sendMessage("§aYou won Rock Paper Scissors (" + winningChoice + " beats " + losingChoice + ").");
+                other.sendMessage("You won Rock Paper Scissors (" + winningChoice + " beats " + losingChoice + ").");
             } else {
-                other.sendMessage("§cYou lost Rock Paper Scissors (" + winningChoice + " beats " + losingChoice + ").");
+                other.sendMessage("You lost Rock Paper Scissors (" + winningChoice + " beats " + losingChoice + ").");
             }
         }
         pendingRpsByContest.remove(contest.getId());
         resolveContest(contest, winner, ContestResolution.RPS);
         return winner.equals(owner)
-                ? "§aYou won Rock Paper Scissors (" + winningChoice + " beats " + losingChoice + ")."
-                : "§cYou lost Rock Paper Scissors (" + winningChoice + " beats " + losingChoice + ").";
+                ? "You won Rock Paper Scissors (" + winningChoice + " beats " + losingChoice + ")."
+                : "You lost Rock Paper Scissors (" + winningChoice + " beats " + losingChoice + ").";
     }
 
     private void updateContestBossBar() {
@@ -1561,7 +1561,7 @@ public class TownManager {
         }
         Town defender = townsByOwner.get(contest.getDefenderOwner());
         Town challenger = townsByOwner.get(contest.getChallengerOwner());
-        String title = ChatColor.RED + "Contest: " + townLabel(defender) + " vs " + townLabel(challenger);
+        String title = "Contest: " + townLabel(defender) + " vs " + townLabel(challenger);
         if (contestBossBar == null) {
             contestBossBar = Bukkit.createBossBar(title, BarColor.RED, BarStyle.SEGMENTED_10);
         } else {
@@ -1653,7 +1653,7 @@ public class TownManager {
                 saveContestImmunity();
             }
             saveContests();
-            broadcastContestUpdate("§7Contest canceled by §e" + townLabel(challenger) + "§7. Land returned to §e" + townLabel(defender) + "§7 (" + chunkCount + " chunks).");
+            broadcastContestUpdate("Contest canceled by " + townLabel(challenger) + ". Land returned to " + townLabel(defender) + " (" + chunkCount + " chunks).");
             updateContestBossBar();
             return;
         }
@@ -1669,7 +1669,7 @@ public class TownManager {
                 saveContestImmunity();
             }
             saveContests();
-            broadcastContestUpdate("§7Contest expired between §e" + townLabel(defender) + "§7 and §e" + townLabel(challenger) + "§7 (" + chunkCount + " chunks).");
+            broadcastContestUpdate("Contest expired between " + townLabel(defender) + " and " + townLabel(challenger) + " (" + chunkCount + " chunks).");
             updateContestBossBar();
             return;
         }
@@ -1708,7 +1708,7 @@ public class TownManager {
                 notifyDebtCrossing(challenger, availableBefore, availableAfter);
                 Player challengerPlayer = Bukkit.getPlayer(challenger.getOwner());
                 if (challengerPlayer != null) {
-                    challengerPlayer.sendMessage("§cHolding the outpost cost an extra §e" + extraCost + "§c claims.");
+                    challengerPlayer.sendMessage("Holding the outpost cost an extra " + extraCost + " claims.");
                 }
             }
             saveTown(winner);
@@ -1723,16 +1723,16 @@ public class TownManager {
         saveContests();
         if (winnerIsDefender) {
             if (resolution == ContestResolution.RPS) {
-                broadcastContestUpdate("§a" + townLabel(winner) + " §7defended their outpost via Rock Paper Scissors (" + chunkCount + " chunks).");
+                broadcastContestUpdate(townLabel(winner) + " defended their outpost via Rock Paper Scissors (" + chunkCount + " chunks).");
             } else {
-                broadcastContestUpdate("§a" + townLabel(winner) + " §7defended their outpost (" + chunkCount + " chunks).");
+                broadcastContestUpdate(townLabel(winner) + " defended their outpost (" + chunkCount + " chunks).");
             }
         } else if (resolution == ContestResolution.HOLD) {
-            broadcastContestUpdate("§c" + townLabel(winner) + " §7won by occupying the outpost (" + chunkCount + " chunks).");
+            broadcastContestUpdate(townLabel(winner) + " won by occupying the outpost (" + chunkCount + " chunks).");
         } else if (resolution == ContestResolution.RPS) {
-            broadcastContestUpdate("§c" + townLabel(winner) + " §7won via Rock Paper Scissors (" + chunkCount + " chunks).");
+            broadcastContestUpdate(townLabel(winner) + " won via Rock Paper Scissors (" + chunkCount + " chunks).");
         } else {
-            broadcastContestUpdate("§c" + townLabel(winner) + " §7won a contest over §e" + townLabel(defender) + "§7 (" + chunkCount + " chunks).");
+            broadcastContestUpdate(townLabel(winner) + " won a contest over " + townLabel(defender) + " (" + chunkCount + " chunks).");
         }
         updateContestBossBar();
         if (!winnerIsDefender && defender != null) {
@@ -2107,7 +2107,7 @@ public class TownManager {
         warmodeEnabled = !warmodeEnabled;
         if (warmodeEnabled) {
             if (warmodeBossBar == null) {
-                warmodeBossBar = Bukkit.createBossBar(ChatColor.RED + "" + ChatColor.BOLD + "WAR MODE: All grief protection disabled", BarColor.RED, BarStyle.SOLID);
+                warmodeBossBar = Bukkit.createBossBar("War mode: claimed land isn't protected", BarColor.RED, BarStyle.SOLID);
             }
             warmodeBossBar.setVisible(true);
             for (Player p : Bukkit.getOnlinePlayers()) {
@@ -2356,7 +2356,7 @@ public class TownManager {
 
     public String formatReputationWithValue(Town t) {
         int rep = t != null ? t.getReputation() : 0;
-        return formatReputation(t) + ChatColor.GRAY + " (" + rep + ")" + ChatColor.RESET;
+        return formatReputation(t) + " (" + rep + ")";
     }
 
     public String formatTownAge(Town t) {

@@ -112,7 +112,7 @@ final class TownMenus {
         heard = said;
         try {
             if (may(p, parts[0])) commands.run(p, parts[0], Arrays.copyOfRange(parts, 1, parts.length));
-            else said.add("§cYou can't do that here.");
+            else said.add("§4You can't do that here.");
         } finally {
             heard = null;
         }
@@ -130,7 +130,7 @@ final class TownMenus {
     }
 
     private void tell(List<String> said) {
-        news = said.isEmpty() ? null : LEGACY.deserialize(String.join(" ", said.subList(0, Math.min(2, said.size()))).replace("§r", "§7"));
+        news = said.isEmpty() ? null : LEGACY.deserialize(String.join(" ", said.subList(0, Math.min(2, said.size()))).replace("§r", "§f")).colorIfAbsent(NamedTextColor.WHITE);
     }
 
     /** A click that runs a command and then shows a menu, which says what came of it. */
@@ -227,7 +227,8 @@ final class TownMenus {
 
     /** Text that a command would print, a page at a time. */
     private void pages(Player p, String title, String line, int page, Consumer<Player> back) {
-        List<String> all = read(p, line).stream().filter(x -> !x.contains("---")).toList();
+        List<String> all = read(p, line);
+        if (!all.isEmpty() && all.get(0).endsWith(":")) all = all.subList(1, all.size()); // its heading
         int pages = Math.max(1, (all.size() + LINES - 1) / LINES), at = Math.min(page, pages - 1);
         Screen s = screen("text", title, back);
         for (String x : all.subList(at * LINES, Math.min(all.size(), (at + 1) * LINES))) s.text(legacy(x));

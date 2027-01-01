@@ -43,7 +43,7 @@ public class ClaimProtectionListener implements Listener {
         if (player != null) {
             if (isProtected(target, player)) {
                 event.setCancelled(true);
-                player.sendMessage("§cYou cannot light fires in another town's land.");
+                player.sendMessage("§4You cannot light fires in another town's land.");
             }
             return;
         }
@@ -75,7 +75,7 @@ public class ClaimProtectionListener implements Listener {
         Block target = clicked.getRelative(event.getBlockFace());
         if (isProtected(target, event.getPlayer())) {
             event.setCancelled(true);
-            event.getPlayer().sendMessage("§cYou cannot place lava in another town's land.");
+            event.getPlayer().sendMessage("§4You cannot place lava in another town's land.");
         }
     }
 
@@ -96,7 +96,7 @@ public class ClaimProtectionListener implements Listener {
         if (event.getBlockPlaced().getType() != Material.TNT) return;
         if (isProtected(event.getBlockPlaced(), event.getPlayer())) {
             event.setCancelled(true);
-            event.getPlayer().sendMessage("§cYou cannot place TNT in another town's land.");
+            event.getPlayer().sendMessage("§4You cannot place TNT in another town's land.");
         }
     }
 
@@ -127,7 +127,7 @@ public class ClaimProtectionListener implements Listener {
         if (!buildProtectionActive()) return;
         if (isProtected(event.getBlock(), event.getPlayer())) {
             event.setCancelled(true);
-            event.getPlayer().sendMessage("§cYou cannot break blocks in another town's land.");
+            event.getPlayer().sendMessage("§4You cannot break blocks in another town's land.");
         }
     }
 
@@ -136,7 +136,7 @@ public class ClaimProtectionListener implements Listener {
         if (!buildProtectionActive()) return;
         if (isProtected(event.getBlockPlaced(), event.getPlayer())) {
             event.setCancelled(true);
-            event.getPlayer().sendMessage("§cYou cannot build in another town's land.");
+            event.getPlayer().sendMessage("§4You cannot build in another town's land.");
         }
     }
 
@@ -148,7 +148,7 @@ public class ClaimProtectionListener implements Listener {
         if (b == null || !isInteractable(b)) return;
         if (isProtected(b, event.getPlayer())) {
             event.setCancelled(true);
-            event.getPlayer().sendMessage("§cYou cannot use that in another town's land.");
+            event.getPlayer().sendMessage("§4You cannot use that in another town's land.");
         }
     }
 
