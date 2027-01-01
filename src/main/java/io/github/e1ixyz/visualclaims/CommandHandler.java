@@ -164,7 +164,7 @@ public class CommandHandler implements CommandExecutor, TabCompleter {
                 else if (args.length == 2) out.addAll(townNames());
                 break;
             case "adjustclaims":
-                if (args.length == 1) out.addAll(onlineNames());
+                if (args.length == 1) out.addAll(onlineNames(sender));
                 else if (args.length == 2) { out.add("add"); out.add("remove"); }
                 break;
             case "leaderboard":
@@ -178,7 +178,7 @@ public class CommandHandler implements CommandExecutor, TabCompleter {
             case "transferownership":
             case "trimoutposts":
             case "claimlimit":
-                if (args.length == 1) out.addAll(onlineNames());
+                if (args.length == 1) out.addAll(onlineNames(sender));
                 break;
             case "towninfo":
             case "jointown":
@@ -197,9 +197,10 @@ public class CommandHandler implements CommandExecutor, TabCompleter {
         return out;
     }
 
-    private List<String> onlineNames() {
+    /** Leaves out who the sender can't see, such as vanished staff. */
+    private List<String> onlineNames(CommandSender sender) {
         List<String> names = new ArrayList<>();
-        for (Player pl : plugin.getServer().getOnlinePlayers()) names.add(pl.getName());
+        for (Player pl : plugin.getServer().getOnlinePlayers()) if (!(sender instanceof Player viewer) || viewer.canSee(pl)) names.add(pl.getName());
         return names;
     }
 
@@ -1592,7 +1593,7 @@ public class CommandHandler implements CommandExecutor, TabCompleter {
             return true;
         }
         Player otherOwner = plugin.getServer().getPlayer(other.getOwner());
-        if (otherOwner == null || !otherOwner.isOnline()) {
+        if (otherOwner == null || !otherOwner.isOnline() || !p.canSee(otherOwner)) {
             say(p, "§cThat town's owner must be online to receive an alliance invite.");
             return true;
         }
